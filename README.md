@@ -1,0 +1,2 @@
+# SquadGo
+SquadGo web application
