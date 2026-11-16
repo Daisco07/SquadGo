@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  PLAYER
+  LANDLORD
+}
+
+enum GameStatus {
+  OPEN
+  FULL
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingStatus {
+  ACTIVE
+  CANCELLED
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  firstName    String
+  lastName     String?
+  role         UserRole   @default(PLAYER)
+  city         String?
+  district     String?
+  bio          String?
+  avatarUrl    String?
+  level        String?
+  sports       String[]   @default([])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  venues         Venue[]    @relation("VenueOwner")
+  organizedGames Game[]     @relation("GameOrganizer")
+  bookings       Booking[]
+  favorites      Favorite[]
+}
+
+model Venue {
+  id           String   @id @default(uuid())
+  ownerId      String
+  name         String
+  city         String
+  district     String
+  address      String
+  description  String?
+  pricePerHour Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  owner User   @relation("VenueOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  games Game[]
+
+  @@index([ownerId])
+  @@index([city, district])
+}
+
+model Game {
+  id           String     @id @default(uuid())
+  organizerId  String
+  venueId      String
+  sport        String
+  title        String
+  startAt      DateTime
+  endAt        DateTime
+  level        String
+  pricePerSeat Int
+  seatsTotal   Int
+  status       GameStatus @default(OPEN)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  organizer User       @relation("GameOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  venue     Venue      @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  bookings  Booking[]
+  favorites Favorite[]
+
+  @@index([venueId, startAt])
+  @@index([sport, startAt])
+  @@index([status, startAt])
+}
+
+model Booking {
+  id        String        @id @default(uuid())
+  gameId    String
+  userId    String
+  status    BookingStatus @default(ACTIVE)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, userId])
+  @@index([userId, status])
+}
+
+model Favorite {
+  id        String   @id @default(uuid())
+  gameId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, userId])
+  @@index([userId])
+}

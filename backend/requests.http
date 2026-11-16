@@ -1,0 +1,35 @@
+@baseUrl = http://localhost:3000/api
+@token = PASTE_JWT_HERE
+
+### Health
+GET {{baseUrl}}
+
+### Register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Алексей",
+  "email": "alex@example.com",
+  "password": "Password123!"
+}
+
+### Login demo player
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "player@squadgo.local",
+  "password": "Password123!"
+}
+
+### Me
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{token}}
+
+### Games
+GET {{baseUrl}}/games
+
+### My bookings
+GET {{baseUrl}}/bookings/me/games
+Authorization: Bearer {{token}}

@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: squadgo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-squadgo}
+      POSTGRES_USER: ${POSTGRES_USER:-squadgo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-squadgo_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - squadgo_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-squadgo} -d ${POSTGRES_DB:-squadgo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  backend-init:
+    image: squadgo-backend-init:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: build
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-squadgo}:${POSTGRES_PASSWORD:-squadgo_dev_password}@postgres:5432/${POSTGRES_DB:-squadgo}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "npm run db:deploy && npm run db:seed"]
+    restart: "no"
+
+  backend:
+    image: squadgo-backend:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: squadgo-backend
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-squadgo}:${POSTGRES_PASSWORD:-squadgo_dev_password}@postgres:5432/${POSTGRES_DB:-squadgo}?schema=public
+      JWT_SECRET: ${JWT_SECRET:-squadgo-dev-jwt-secret-change-me}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:19006}
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    depends_on:
+      backend-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  squadgo_postgres_data:
