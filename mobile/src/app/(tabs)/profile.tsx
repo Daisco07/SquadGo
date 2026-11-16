@@ -33,8 +33,9 @@ export default function ProfileScreen() {
       <View style={styles.card}>
         <View style={styles.avatar}><Icon name="user-round" size={38} /></View>
         <View style={styles.info}>
-          <Text style={styles.name}>{user.firstName} {user.lastName ?? ''}</Text>
-          <Text style={styles.meta}>{user.role === 'LANDLORD' ? 'Арендодатель' : 'Игрок'} · {user.city ?? 'Город не указан'} · {user.district ?? 'Район не указан'}</Text>
+          <Text style={styles.name}>{[user.firstName, user.lastName].filter(Boolean).join(' ')}</Text>
+          <Text style={styles.role}>{user.role === 'LANDLORD' ? 'Арендодатель' : 'Игрок'}</Text>
+          <Text style={styles.meta}>{[user.city, user.district].filter(Boolean).join(' · ') || 'Город не указан'}</Text>
           <View style={styles.chips}>{user.sports.map((sport) => <Chip key={sport} label={sport} selected compact />)}{user.level ? <Chip label={user.level} compact /> : null}</View>
         </View>
       </View>
@@ -47,6 +48,6 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' }, errorState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 20 }, content: { padding: 20, gap: 20, paddingBottom: 32 }, title: { ...Typography.h1, color: Colors.text },
   card: { flexDirection: 'row', gap: 16, padding: 18, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg }, avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: Colors.primarySoft, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' },
-  info: { flex: 1, gap: 7 }, name: { ...Typography.h2, color: Colors.text }, meta: { ...Typography.label, color: Colors.textSecondary }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  info: { flex: 1, gap: 7 }, name: { ...Typography.h2, color: Colors.text }, role: { ...Typography.label, fontWeight: '600', color: Colors.primaryText }, meta: { ...Typography.label, color: Colors.textSecondary }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   about: { gap: 8, padding: 18, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg }, sectionTitle: { fontSize: 16, fontWeight: '600', color: Colors.text }, body: { ...Typography.body, color: Colors.textSecondary },
 });

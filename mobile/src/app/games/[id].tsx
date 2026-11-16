@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { GameProgress, gameAction, getGame, useGameActions } from '@/features/games';
+import { GameProgress, formatPrice, gameAction, getGame, useGameActions } from '@/features/games';
 import { Screen } from '@/shared/components';
 import type { Game } from '@/shared/types/game';
 import { Button, Chip, Icon, IconButton } from '@/shared/ui';
@@ -47,7 +47,7 @@ export default function GameDetailsScreen() {
         <View style={styles.row}><Text style={styles.label}>Уровень</Text><Text style={styles.value}>{game.level}</Text></View>
         <View style={styles.row}><Text style={styles.label}>Состав</Text><Text style={styles.value}>{game.seatsTaken} / {game.seatsTotal}</Text></View>
         <GameProgress taken={game.seatsTaken} total={game.seatsTotal} tone={game.statusTone} />
-        <View style={styles.row}><Text style={styles.label}>Цена за место</Text><Text style={styles.value}>{game.pricePerSeat.toLocaleString('ru-RU')} ₸</Text></View>
+        <View style={styles.row}><Text style={styles.label}>Цена за место</Text><Text style={styles.value}>{formatPrice(game.pricePerSeat)}</Text></View>
       </View>
       <Button
         title={action.title}

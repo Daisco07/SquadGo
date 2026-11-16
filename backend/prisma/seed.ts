@@ -8,10 +8,14 @@ if (!connectionString) throw new Error('DATABASE_URL is required');
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
+// Демо-площадка в Алматы (UTC+5, без перехода на летнее время). Считаем время явно в этом поясе,
+// иначе в Docker-контейнере (UTC) «19:00» превращалось в 00:00 по местному времени.
+const ALMATY_OFFSET_HOURS = 5;
+
 const addDays = (days: number, hour: number, minute = 0) => {
   const date = new Date();
-  date.setDate(date.getDate() + days);
-  date.setHours(hour, minute, 0, 0);
+  date.setUTCDate(date.getUTCDate() + days);
+  date.setUTCHours(hour - ALMATY_OFFSET_HOURS, minute, 0, 0);
   return date;
 };
 

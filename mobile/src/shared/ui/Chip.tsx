@@ -15,7 +15,7 @@ export function Chip({ label, selected = false, compact = false, style, ...props
         typeof style === 'function' ? style(state) : style,
       ]}
     >
-      <Text style={[styles.text, selected ? styles.selectedText : styles.defaultText]}>{label}</Text>
+      <Text numberOfLines={1} style={[styles.text, selected ? styles.selectedText : styles.defaultText]}>{label}</Text>
     </Pressable>
   );
 }

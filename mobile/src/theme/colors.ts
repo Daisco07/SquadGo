@@ -1,7 +1,8 @@
 export const Colors = {
   primary: '#2563EB',
   primaryText: '#1D4ED8',
-  primaryContent: '#172554',
+  // Текст и иконки на primary-фоне: белый даёт контраст ~5:1 (тёмно-синий был почти нечитаем).
+  primaryContent: '#FFFFFF',
   primarySoft: '#EFF6FF',
   background: '#F8FAFC',
   surface: '#FFFFFF',

@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, Tabs, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getAccessToken } from '@/shared/api/client';
 import { Icon } from '@/shared/ui';
 import { Colors } from '@/theme';
 
+// Иконка 22 (в контейнере ~28) + подпись 16 + внутренние отступы пункта 5/5 + отступы панели 8/6.
+const TAB_BAR_CONTENT_HEIGHT = 72;
+
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authorized, setAuthorized] = useState(false);
 
@@ -44,16 +49,19 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: Colors.primaryText,
         tabBarInactiveTintColor: Colors.textSecondary,
+        // Высота = контент панели + нижний системный отступ (жесты / кнопки Android, «домой» на iOS).
+        // С жёсткой высотой 68 без учёта отступа подписи вкладок обрезались.
         tabBarStyle: {
-          height: 68,
+          height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
           paddingTop: 8,
-          paddingBottom: 6,
+          paddingBottom: insets.bottom + 6,
           paddingHorizontal: 12,
           borderTopColor: Colors.borderStrong,
           backgroundColor: Colors.surface,
         },
         tabBarLabelStyle: {
           fontSize: 12,
+          lineHeight: 16,
           fontWeight: '500',
         },
       }}

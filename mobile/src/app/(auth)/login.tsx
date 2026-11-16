@@ -37,8 +37,8 @@ export default function LoginScreen() {
               </View>
             </View>
             <View style={styles.form}>
-              <Input label="Email" value={email} onChangeText={setEmail} placeholder="player@squadgo.local" autoCapitalize="none" keyboardType="email-address" />
-              <Input label="Пароль" value={password} onChangeText={setPassword} placeholder="Password123!" secureTextEntry />
+              <Input label="Email" value={email} onChangeText={setEmail} placeholder="name@example.com" autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
+              <Input label="Пароль" value={password} onChangeText={setPassword} placeholder="Введите пароль" autoComplete="password" secureTextEntry />
               <Button title={loading ? 'Входим...' : 'Войти'} icon="arrow-right" disabled={loading} onPress={submit} />
               <Pressable onPress={() => router.push('/(auth)/register' as Href)}>
                 <Text style={styles.create}>Нет аккаунта? <Text style={styles.link}>Создать аккаунт</Text></Text>

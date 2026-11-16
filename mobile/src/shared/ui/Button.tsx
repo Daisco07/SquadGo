@@ -25,6 +25,7 @@ export function Button({ title, variant = 'primary', icon, disabled, style, ...p
       <View style={styles.content}>
         {icon ? <Icon name={icon} size={18} tintColor={isPrimary ? Colors.primaryContent : undefined} /> : null}
         <Text
+          numberOfLines={1}
           style={[
             styles.text,
             isPrimary ? styles.primaryText : styles.secondaryText,
@@ -50,8 +51,8 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   secondary: { backgroundColor: Colors.surface, borderColor: Colors.borderStrong },
   danger: { backgroundColor: Colors.surface, borderColor: Colors.danger },
-  content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
-  text: { ...Typography.button },
+  content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, maxWidth: '100%' },
+  text: { ...Typography.button, flexShrink: 1, textAlign: 'center' },
   primaryText: { color: Colors.primaryContent },
   secondaryText: { color: Colors.text },
   dangerText: { color: Colors.danger },

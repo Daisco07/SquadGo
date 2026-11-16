@@ -13,7 +13,7 @@ export function RoleCard({ title, description, selected, onPress }: Props) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, selected && styles.selected, pressed && styles.pressed]}>
       <View style={[styles.radio, selected && styles.radioSelected]}>
-        {selected ? <Icon name="check" size={15} /> : null}
+        {selected ? <Icon name="check" size={15} tintColor={Colors.primaryContent} /> : null}
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>

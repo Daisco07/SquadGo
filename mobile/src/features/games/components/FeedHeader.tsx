@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Chip, Icon, IconButton, Logo } from '@/shared/ui';
 import { Colors, Radius, Spacing, Typography } from '@/theme';
 
@@ -13,11 +13,11 @@ export function FeedHeader() {
       <View style={styles.locationRow}>
         <View style={styles.locationBox}>
           <Icon name="map-pin" size={16} />
-          <Text style={styles.locationText}>Алматы</Text>
+          <Text style={styles.locationText} numberOfLines={1}>Алматы</Text>
           <Icon name="chevron-down" size={16} />
         </View>
         <View style={styles.locationBox}>
-          <Text style={styles.locationText}>Бостандыкский</Text>
+          <Text style={styles.locationText} numberOfLines={1}>Бостандыкский</Text>
           <Icon name="chevron-down" size={16} />
         </View>
       </View>
@@ -28,19 +28,22 @@ export function FeedHeader() {
       </View>
 
       <View style={styles.filters}>
-        <View style={styles.sportsRow}>
+        {/* Чипы прокручиваются по горизонтали: на узких экранах и с крупным шрифтом они не помещаются в одну строку. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chipsRow}>
           <Chip label="Все" selected />
           <Chip label="⚽ Футбол" />
           <Chip label="🏀 Баскетбол" />
-          <IconButton icon="chevron-right" size={34} iconSize={16} />
-        </View>
+          <Chip label="🏐 Волейбол" />
+        </ScrollView>
         <View style={styles.extraRow}>
-          <Chip label="Дата ⌄" compact />
-          <Chip label="Уровень ⌄" compact />
-          <Chip label="Цена ⌄" compact />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.extraScroll} contentContainerStyle={styles.chipsRow}>
+            <Chip label="Дата ⌄" compact />
+            <Chip label="Уровень ⌄" compact />
+            <Chip label="Цена ⌄" compact />
+          </ScrollView>
           <View style={styles.filtersLink}>
             <Icon name="sliders-horizontal" size={16} />
-            <Text style={styles.filtersText}>Фильтры</Text>
+            <Text style={styles.filtersText} numberOfLines={1}>Фильтры</Text>
           </View>
         </View>
       </View>
@@ -61,8 +64,11 @@ const styles = StyleSheet.create({
   title: { ...Typography.h1, color: Colors.text },
   subtitle: { ...Typography.body, color: Colors.textSecondary },
   filters: { gap: 10 },
-  sportsRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  // Отрицательный отступ даёт чипам доезжать до края экрана при прокрутке, сохраняя выравнивание с контентом.
+  chipsScroll: { marginHorizontal: -20 },
+  chipsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20 },
   extraRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  filtersLink: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 28 },
+  extraScroll: { flex: 1, marginLeft: -20 },
+  filtersLink: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 28 },
   filtersText: { ...Typography.label, color: Colors.primaryText, fontWeight: '600' },
 });

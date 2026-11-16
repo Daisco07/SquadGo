@@ -79,10 +79,8 @@ export default function CreateGameScreen() {
 
   return (
     <Screen scroll contentStyle={styles.form}>
-      <View style={styles.heading}>
-        <Text style={styles.title}>Создать игру</Text>
-        <Text style={styles.subtitle}>Ты организатор и уже занимаешь одно место в составе.</Text>
-      </View>
+      {/* Заголовок «Создать игру» уже есть в шапке экрана — не дублируем его. */}
+      <Text style={styles.subtitle}>Ты организатор и уже занимаешь одно место в составе.</Text>
 
       <Input label="Название" value={title} onChangeText={setTitle} placeholder="Вечерний футбол 5 × 5" maxLength={120} error={errors.title} />
 
@@ -128,8 +126,6 @@ export default function CreateGameScreen() {
 
 const styles = StyleSheet.create({
   form: { padding: 20, gap: 16, paddingBottom: 32 },
-  heading: { gap: 6, marginBottom: 4 },
-  title: { ...Typography.h1, color: Colors.text },
   subtitle: { ...Typography.body, color: Colors.textSecondary },
   section: { gap: 10 },
   sectionTitle: { fontSize: 16, lineHeight: 19, fontWeight: '600', color: Colors.text },
