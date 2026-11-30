@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcrypt';
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
@@ -11,7 +11,7 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { UsersService } from '../users/users.service.js';
 import type { CompleteSmsRegistrationDto, EmailLoginDto, EmailRegisterDto, RegistrationProfileDto } from './auth.dto.js';
 import { normalizeKzPhone } from './phone.js';
-import { SmsProvider } from './sms.provider.js';
+import { SmsProvider, SmsProviderRejectedError } from './sms.provider.js';
 
 const REFRESH_TTL_SEC = 30 * 24 * 3600;
 const REGISTRATION_TTL_SEC = 15 * 60;
@@ -44,11 +44,24 @@ if globalCount == 1 then
 end
 
 redis.call('SET', KEYS[4], ARGV[4], 'EX', tonumber(ARGV[5]))
-redis.call('SET', KEYS[1], '1', 'EX', tonumber(ARGV[6]))
+redis.call('SET', KEYS[1], ARGV[7], 'EX', tonumber(ARGV[6]))
 
 return 'ok'
 `;
 
+const SMS_REJECTED_ROLLBACK_SCRIPT = `
+-- A late error must NEVER remove a newer SMS code or cooldown.
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+if redis.call('GET', KEYS[4]) ~= ARGV[2] then return 0 end
+redis.call('DEL', KEYS[1], KEYS[4])
+for i = 2, 3 do
+  local count = tonumber(redis.call('GET', KEYS[i]) or '0')
+  if count > 0 then
+    redis.call('DECR', KEYS[i])
+  end
+end
+return 1
+`;
 const hashCode = (phone: string, code: string) => {
   const secret = process.env.SMS_OTP_SECRET;
   if (!secret || secret.length < 32) {
@@ -87,6 +100,7 @@ return left
  */
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -132,6 +146,7 @@ export class AuthService {
     const globalDailyKey = `sms:global:daily:${date}`;
     const codeKey = `sms:code:${phone}`;
 
+    const reservationId = randomUUID();
     const payload = JSON.stringify({
       hash: hashCode(phone, code),
       attemptsLeft: maxAttempts,
@@ -150,6 +165,7 @@ export class AuthService {
       payload,
       ttl,
       resend,
+      reservationId,
     ));
 
     if (result.startsWith('cooldown:')) {
@@ -181,11 +197,33 @@ export class AuthService {
       throw new Error('Unexpected SMS reservation state');
     }
 
-    await this.sms.send(
-      phone,
-      `SquadGo: код входа ${code}. Никому не сообщайте его.`,
-    );
+    try {
+      await this.sms.send(
+        phone,
+        `SquadGo: код входа ${code}. Никому не сообщайте его.`,
+      );
 
+    } catch (error) {
+      if (error instanceof SmsProviderRejectedError) {
+        try {
+          await r.eval(
+            SMS_REJECTED_ROLLBACK_SCRIPT,
+            4,
+            cooldownKey,
+            phoneDailyKey,
+            globalDailyKey,
+            codeKey,
+            reservationId,
+            payload,
+          );
+        } catch {
+          // Preserve the original provider rejection for the client.
+          this.logger.error('Failed to roll back rejected SMS reservation');
+        }
+      }
+      // Unknown delivery status is NOT rolled back: SMS may have been accepted.
+      throw error;
+    }
 
     return {
       sent: true,
