@@ -2,33 +2,38 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logge
 import type { Response } from 'express';
 import { Prisma } from '../../generated/prisma/client.js';
 
-export const VENUE_OVERLAP_CONSTRAINT = 'Game_venue_no_overlap';
-
-/** Ищет признаки нарушения EXCLUDE-ограничения (SQLSTATE 23P01) в ошибке и её cause. */
-export function isExclusionViolation(error: unknown, depth = 0): boolean {
-  if (!error || typeof error !== 'object' || depth > 5) return false;
-  const e = error as { code?: unknown; originalCode?: unknown; message?: unknown; meta?: unknown; cause?: unknown };
-  if (e.code === '23P01' || e.originalCode === '23P01') return true;
-  if (typeof e.message === 'string' && e.message.includes(VENUE_OVERLAP_CONSTRAINT)) return true;
-  if (e.meta && JSON.stringify(e.meta).includes('23P01')) return true;
-  return isExclusionViolation(e.cause, depth + 1);
+/** Ищет SQLSTATE в ошибке драйвера (адаптер pg кладёт его в cause / meta). */
+export function sqlState(error: unknown, depth = 0): string | null {
+  if (!error || typeof error !== 'object' || depth > 5) return null;
+  const e = error as { code?: unknown; originalCode?: unknown; meta?: unknown; cause?: unknown; message?: unknown };
+  for (const c of [e.originalCode, e.code]) if (typeof c === 'string' && /^[0-9A-Z]{5}$/.test(c) && !c.startsWith('P')) return c;
+  if (e.meta) {
+    const m = /\b(23P01|23505|23514|23503)\b/.exec(JSON.stringify(e.meta));
+    if (m) return m[1];
+  }
+  if (typeof e.message === 'string') {
+    const m = /\b(23P01|23505|23514|23503)\b/.exec(e.message);
+    if (m) return m[1];
+  }
+  return sqlState(e.cause, depth + 1);
 }
 
-/** Превращает известные ошибки Prisma в понятные HTTP-ответы вместо 500. */
-export function mapPrismaError(error: unknown): { status: number; message: string } | null {
-  if (isExclusionViolation(error)) {
-    return { status: HttpStatus.CONFLICT, message: 'Venue is already occupied at this time' };
-  }
+/** Превращает известные ошибки базы в понятные HTTP-ответы вместо 500. */
+export function mapPrismaError(error: unknown): { status: number; code: string; message: string } | null {
+  const state = sqlState(error);
+  if (state === '23P01') return { status: 409, code: 'SLOT_OVERLAP', message: 'Интервал пересекается с другими часами площадки' };
+  if (state === '23514') return { status: 400, code: 'CONSTRAINT_FAILED', message: 'Данные нарушают правила системы' };
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     switch (error.code) {
       case 'P2002':
-        return { status: HttpStatus.CONFLICT, message: 'Record already exists' };
+        return { status: 409, code: 'ALREADY_EXISTS', message: 'Такая запись уже существует' };
       case 'P2003':
-        return { status: HttpStatus.CONFLICT, message: 'Related records prevent this operation' };
+        return { status: 409, code: 'RELATED_RECORDS', message: 'Связанные записи не позволяют выполнить операцию' };
       case 'P2025':
-        return { status: HttpStatus.NOT_FOUND, message: 'Record not found' };
+        return { status: 404, code: 'NOT_FOUND', message: 'Запись не найдена' };
     }
   }
+  if (state === '23505') return { status: 409, code: 'ALREADY_EXISTS', message: 'Такая запись уже существует' };
   return null;
 }
 
@@ -46,13 +51,11 @@ export class PrismaExceptionFilter implements ExceptionFilter {
 
     const mapped = mapPrismaError(exception);
     if (mapped) {
-      response.status(mapped.status).json({ statusCode: mapped.status, message: mapped.message });
+      response.status(mapped.status).json({ statusCode: mapped.status, code: mapped.code, message: mapped.message });
       return;
     }
 
     this.logger.error(exception instanceof Error ? exception.stack : String(exception));
-    response
-      .status(HttpStatus.INTERNAL_SERVER_ERROR)
-      .json({ statusCode: HttpStatus.INTERNAL_SERVER_ERROR, message: 'Internal server error' });
+    response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ statusCode: 500, code: 'INTERNAL', message: 'Внутренняя ошибка сервера' });
   }
 }

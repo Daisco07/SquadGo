@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter.js';
@@ -18,7 +19,10 @@ function corsOrigins() {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // За Nginx адрес клиента приходит в X-Forwarded-For; без этого лимиты запросов считались бы
+  // общими для всех пользователей (у всех был бы IP балансировщика).
+  app.set('trust proxy', 1);
 
   app.setGlobalPrefix('api');
   app.use(helmet());

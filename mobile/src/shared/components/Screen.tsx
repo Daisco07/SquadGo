@@ -1,14 +1,15 @@
-import type { PropsWithChildren } from 'react';
-import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import type { PropsWithChildren, ReactElement } from 'react';
+import { ScrollView, StyleSheet, View, type RefreshControlProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '@/theme';
 
 type Props = PropsWithChildren<{
   contentStyle?: ViewStyle;
   scroll?: boolean;
+  refreshControl?: ReactElement<RefreshControlProps>;
 }>;
 
-export function Screen({ children, contentStyle, scroll = false }: Props) {
+export function Screen({ children, contentStyle, scroll = false, refreshControl }: Props) {
   if (scroll) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -17,6 +18,7 @@ export function Screen({ children, contentStyle, scroll = false }: Props) {
           contentContainerStyle={[styles.content, contentStyle]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          refreshControl={refreshControl}
         >
           {children}
         </ScrollView>
@@ -34,5 +36,5 @@ export function Screen({ children, contentStyle, scroll = false }: Props) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   flex: { flex: 1 },
-  content: { backgroundColor: Colors.background },
+  content: { backgroundColor: Colors.background, width: '100%', maxWidth: 760, alignSelf: 'center' },
 });

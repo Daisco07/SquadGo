@@ -1,26 +1,17 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { I18nProvider } from '@/shared/i18n';
+import { SessionProvider } from '@/shared/session';
 import { Colors } from '@/theme';
 
 export default function RootLayout() {
   return (
-    <>
-      <StatusBar style="dark" />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: Colors.surface },
-          headerTintColor: Colors.text,
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: Colors.background },
-        }}
-      >
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="games/[id]" options={{ title: 'Игра' }} />
-        <Stack.Screen name="games/create" options={{ title: 'Создать игру' }} />
-      </Stack>
-    </>
+    <I18nProvider>
+      <SessionProvider>
+        <StatusBar style="dark" />
+        {/* Экраны рисуют свою шапку по макету («‹ Назад» + заголовок), системная не нужна. */}
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }} />
+      </SessionProvider>
+    </I18nProvider>
   );
 }

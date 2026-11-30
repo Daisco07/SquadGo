@@ -1,12 +1,20 @@
-import { Module } from '@nestjs/common';
-import { AuthModule } from '../auth/auth.module.js';
+import { Global, Module } from '@nestjs/common';
+import { BookingsService } from '../bookings/bookings.service.js';
+import { ChatService } from '../chat/chat.service.js';
+import { UsersModule } from '../users/users.module.js';
 import { GamesController } from './games.controller.js';
 import { GamesService } from './games.service.js';
+import { LifecycleService } from './lifecycle.service.js';
+
+/** Жизненный цикл игры нужен и API, и воркеру. */
+@Global()
+@Module({ providers: [LifecycleService], exports: [LifecycleService] })
+export class LifecycleModule {}
 
 @Module({
-  imports: [AuthModule],
+  imports: [UsersModule],
   controllers: [GamesController],
-  providers: [GamesService],
-  exports: [GamesService],
+  providers: [GamesService, BookingsService, ChatService],
+  exports: [GamesService, ChatService],
 })
 export class GamesModule {}

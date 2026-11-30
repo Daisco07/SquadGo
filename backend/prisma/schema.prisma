@@ -1,3 +1,8 @@
+// Модель данных SquadGo — по артефакту недели 8 (16 сущностей, включая DeviceToken из недели 9).
+// Имена таблиц совпадают с сущностями модели, имена колонок — с атрибутами (snake_case).
+// Ограничения, которые Prisma не умеет описывать (CHECK, частичный UNIQUE, запрет UPDATE/DELETE
+// журнала платежей), заданы SQL-миграцией 20261120000100_constraints.
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -7,113 +12,411 @@ datasource db {
   provider = "postgresql"
 }
 
+/// Роль пользователя (FR-02, FR-28). Организатор — не роль, а игрок, создавший игру.
 enum UserRole {
-  PLAYER
-  LANDLORD
+  PLAYER // player
+  LANDLORD // landlord
+  ADMIN // admin
+
+  @@map("user_role")
 }
 
+/// Статусы игры (раздел 5.1 ТЗ).
 enum GameStatus {
-  OPEN
-  FULL
-  CANCELLED
-  COMPLETED
+  OPEN // Сбор открыт
+  FULL // Состав набран
+  CANCELLED // Отменена
+  COMPLETED // Завершена
+
+  @@map("game_status")
 }
 
+/// Статусы брони (раздел 5.2 ТЗ).
 enum BookingStatus {
-  ACTIVE
-  CANCELLED
+  PENDING // Место зарезервировано до завершения Hold
+  HELD // Заморожен
+  PAID // Оплачен
+  CANCELLED // Отменён
+  REFUNDED // Возвращён
+
+  @@map("booking_status")
 }
 
+/// Статусы свободных часов площадки (FR-10, FR-21, FR-22).
+enum SlotStatus {
+  PUBLISHED // Опубликован
+  BLOCKED // Заблокирован (занят игрой)
+  WITHDRAWN // Снят
+
+  @@map("slot_status")
+}
+
+enum PaymentOperationType {
+  HOLD
+  CAPTURE
+  VOID
+  REFUND
+  PAYOUT
+
+  @@map("payment_operation_type")
+}
+
+enum PaymentOperationStatus {
+  SUCCESS // Успешно
+  ERROR // Ошибка
+
+  @@map("payment_operation_status")
+}
+
+enum PayoutStatus {
+  PENDING // Ожидает
+  PAID // Выплачена
+  ERROR // Ошибка
+
+  @@map("payout_status")
+}
+
+enum ComplaintStatus {
+  NEW // Новая
+  RESOLVED // Рассмотрена
+
+  @@map("complaint_status")
+}
+
+/// 3.1 User — пользователь.
 model User {
-  id           String     @id @default(uuid())
-  email        String     @unique
-  passwordHash String
-  firstName    String
-  lastName     String?
-  role         UserRole   @default(PLAYER)
-  city         String?
-  district     String?
-  bio          String?
-  avatarUrl    String?
-  level        String?
-  sports       String[]   @default([])
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id           Int       @id @default(autoincrement()) @map("user_id")
+  /// Телефон для входа по SMS (FR-01); другим пользователям не показывается (NFR-07).
+  phone        String?   @unique @db.VarChar(15)
+  /// Email для входа по паролю — второй способ входа (решение команды, см. журнал изменений).
+  email        String?   @unique @db.VarChar(100)
+  /// Хеш пароля (bcrypt); есть только у пользователей с входом по email.
+  passwordHash String?   @map("password_hash") @db.VarChar(255)
+  name         String    @db.VarChar(50)
+  photoUrl     String?   @map("photo_url") @db.VarChar(255)
+  role         UserRole  @default(PLAYER)
+  /// Язык интерфейса: ru или kk (NFR-06).
+  language     String    @default("ru") @db.Char(2)
+  /// Токен реквизитов выплаты у шлюза, только для арендодателя (FR-23).
+  payoutToken  String?   @map("payout_token") @db.VarChar(100)
+  noShowCount  Int       @default(0) @map("no_show_count")
+  isBlocked    Boolean   @default(false) @map("is_blocked")
+  /// Время согласия на обработку данных (NFR-11).
+  consentAt    DateTime? @map("consent_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
 
-  venues         Venue[]    @relation("VenueOwner")
-  organizedGames Game[]     @relation("GameOrganizer")
-  bookings       Booking[]
-  favorites      Favorite[]
+  cards           PaymentCard[]
+  venues          Venue[]
+  organizedGames  Game[]         @relation("GameOrganizer")
+  cancelledGames  Game[]         @relation("GameCancelledBy")
+  bookings        Booking[]
+  payouts         Payout[]
+  messages        ChatMessage[]
+  ratingsGiven    Rating[]       @relation("RatingRater")
+  ratingsReceived Rating[]       @relation("RatingRated")
+  complaints      Complaint[]    @relation("ComplaintAuthor")
+  complaintsAbout Complaint[]    @relation("ComplaintTargetUser")
+  resolved        Complaint[]    @relation("ComplaintResolvedBy")
+  notifications   Notification[]
+  devices         DeviceToken[]
+
+  @@map("User")
 }
 
-model Venue {
-  id           String   @id @default(uuid())
-  ownerId      String
-  name         String
-  city         String
-  district     String
-  address      String
-  description  String?
-  pricePerHour Int?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+/// 3.2 PaymentCard — привязанная карта. Только токен шлюза, без PAN и CVV (NFR-02).
+model PaymentCard {
+  id        Int      @id @default(autoincrement()) @map("card_id")
+  userId    Int      @map("user_id")
+  cardToken String   @map("card_token") @db.VarChar(100)
+  cardLast4 String   @map("card_last4") @db.Char(4)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
 
-  owner User   @relation("VenueOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([userId])
+  @@map("PaymentCard")
+}
+
+/// 3.3 District — район города (справочник на ru и kk, NFR-06). Город хранится в самом районе.
+model District {
+  id     Int     @id @default(autoincrement()) @map("district_id")
+  cityRu String  @map("city_ru") @db.VarChar(50)
+  cityKk String  @map("city_kk") @db.VarChar(50)
+  nameRu String  @map("name_ru") @db.VarChar(50)
+  nameKk String  @map("name_kk") @db.VarChar(50)
+  venues Venue[]
+
+  @@unique([cityRu, nameRu])
+  @@map("District")
+}
+
+/// 3.4 Sport — вид спорта (справочник на ru и kk).
+model Sport {
+  id     Int    @id @default(autoincrement()) @map("sport_id")
+  nameRu String @map("name_ru") @db.VarChar(50)
+  nameKk String @map("name_kk") @db.VarChar(50)
+  games  Game[]
+
+  @@map("Sport")
+}
+
+/// 3.5 Venue — площадка.
+model Venue {
+  id         Int       @id @default(autoincrement()) @map("venue_id")
+  ownerId    Int       @map("owner_id")
+  districtId Int       @map("district_id")
+  name       String    @db.VarChar(100)
+  address    String    @db.VarChar(200)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  /// Площадка удалена арендодателем (архив): история игр и выплат по ней сохраняется.
+  deletedAt  DateTime? @map("deleted_at")
+
+  owner    User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  district District    @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  slots    VenueSlot[]
+
+  @@index([districtId])
+  @@index([ownerId])
+  @@map("Venue")
+}
+
+/// 3.6 VenueSlot — свободные часы площадки. Время в UTC (NFR-08).
+model VenueSlot {
+  id           Int        @id @default(autoincrement()) @map("slot_id")
+  venueId      Int        @map("venue_id")
+  startTime    DateTime   @map("start_time")
+  endTime      DateTime   @map("end_time")
+  pricePerHour Decimal    @map("price_per_hour") @db.Decimal(10, 2)
+  status       SlotStatus @default(PUBLISHED)
+
+  venue Venue  @relation(fields: [venueId], references: [id], onDelete: Restrict)
   games Game[]
 
-  @@index([ownerId])
-  @@index([city, district])
+  @@index([startTime])
+  @@index([venueId, startTime])
+  @@map("VenueSlot")
 }
 
+/// 3.7 Game — игра. Свободные места и время игры не хранятся, а вычисляются.
 model Game {
-  id           String     @id @default(uuid())
-  organizerId  String
-  venueId      String
-  sport        String
-  title        String
-  startAt      DateTime
-  endAt        DateTime
-  level        String
-  pricePerSeat Int
-  seatsTotal   Int
-  status       GameStatus @default(OPEN)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id            Int        @id @default(autoincrement()) @map("game_id")
+  organizerId   Int        @map("organizer_id")
+  venueSlotId   Int        @map("venue_slot_id")
+  sportId       Int        @map("sport_id")
+  seatsTotal    Int        @map("seats_total")
+  /// Минимальный состав, от 1 до seats_total (FR-14).
+  minPlayers    Int        @map("min_players")
+  pricePerSeat  Decimal    @map("price_per_seat") @db.Decimal(10, 2)
+  status        GameStatus @default(OPEN)
+  /// min_not_reached, organizer, landlord или admin.
+  cancelReason  String?    @map("cancel_reason") @db.VarChar(30)
+  cancelledById Int?       @map("cancelled_by")
+  createdAt     DateTime   @default(now()) @map("created_at")
 
-  organizer User       @relation("GameOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
-  venue     Venue      @relation(fields: [venueId], references: [id], onDelete: Restrict)
-  bookings  Booking[]
-  favorites Favorite[]
+  organizer     User           @relation("GameOrganizer", fields: [organizerId], references: [id], onDelete: Restrict)
+  cancelledBy   User?          @relation("GameCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  venueSlot     VenueSlot      @relation(fields: [venueSlotId], references: [id], onDelete: Restrict)
+  sport         Sport          @relation(fields: [sportId], references: [id], onDelete: Restrict)
+  bookings      Booking[]
+  payout        Payout?
+  messages      ChatMessage[]
+  ratings       Rating[]
+  complaints    Complaint[]
+  notifications Notification[]
 
-  @@index([venueId, startAt])
-  @@index([sport, startAt])
-  @@index([status, startAt])
+  @@index([status, sportId])
+  @@index([venueSlotId])
+  @@map("Game")
 }
 
+/// 3.8 Booking — бронь места (слот).
 model Booking {
-  id        String        @id @default(uuid())
-  gameId    String
-  userId    String
-  status    BookingStatus @default(ACTIVE)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  paymentCommands PaymentCommand[]
+  id           Int           @id @default(autoincrement()) @map("booking_id")
+  gameId       Int           @map("game_id")
+  playerId     Int           @map("player_id")
+  cardId       Int?          @map("card_id")
+  status       BookingStatus @default(HELD)
+  amount       Decimal       @db.Decimal(10, 2)
+  holdRef      String?       @map("hold_ref") @db.VarChar(100)
+  /// player, excluded, hold_invalid, game_cancelled или blocked.
+  cancelReason String?       @map("cancel_reason") @db.VarChar(20)
+  attended     Boolean?
+  createdAt    DateTime      @default(now()) @map("created_at")
 
-  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game       Game               @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  player     User               @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  card       PaymentCard?       @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  operations PaymentOperation[]
 
-  @@unique([gameId, userId])
-  @@index([userId, status])
+  // Одно место на игрока в игре (FR-12).
+  @@unique([gameId, playerId])
+  @@index([gameId])
+  @@map("Booking")
 }
 
-model Favorite {
-  id        String   @id @default(uuid())
-  gameId    String
-  userId    String
-  createdAt DateTime @default(now())
+/// 3.9 PaymentOperation — журнал платёжных операций. Только дополняется (NFR-10).
+model PaymentOperation {
+  id              Int                    @id @default(autoincrement()) @map("operation_id")
+  bookingId       Int?                   @map("booking_id")
+  payoutId        Int?                   @map("payout_id")
+  type            PaymentOperationType
+  amount          Decimal                @db.Decimal(10, 2)
+  status          PaymentOperationStatus
+  gatewayResponse String?                @map("gateway_response")
+  /// Повтор команды с тем же ключом не даёт двойного списания (NFR-09).
+  idempotencyKey  String                 @unique @map("idempotency_key") @db.VarChar(100)
+  createdAt       DateTime               @default(now()) @map("created_at")
 
-  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  payout  Payout?  @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@map("PaymentOperation")
+}
+
+/// 3.10 Payout — выплата арендодателю (FR-23).
+model Payout {
+  paymentCommands PaymentCommand[]
+  id               Int          @id @default(autoincrement()) @map("payout_id")
+  gameId           Int          @unique @map("game_id")
+  landlordId       Int          @map("landlord_id")
+  grossAmount      Decimal      @map("gross_amount") @db.Decimal(10, 2)
+  commissionAmount Decimal      @map("commission_amount") @db.Decimal(10, 2)
+  payoutAmount     Decimal      @map("payout_amount") @db.Decimal(10, 2)
+  status           PayoutStatus @default(PENDING)
+  paidAt           DateTime?    @map("paid_at")
+
+  game       Game               @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  landlord   User               @relation(fields: [landlordId], references: [id], onDelete: Restrict)
+  operations PaymentOperation[]
+
+  @@map("Payout")
+}
+
+/// 3.11 ChatMessage — сообщение чата игры (FR-09).
+model ChatMessage {
+  id       Int      @id @default(autoincrement()) @map("message_id")
+  gameId   Int      @map("game_id")
+  authorId Int      @map("author_id")
+  text     String
+  isHidden Boolean  @default(false) @map("is_hidden")
+  sentAt   DateTime @default(now()) @map("sent_at")
+
+  game       Game        @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  author     User        @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  complaints Complaint[]
+
+  @@index([gameId, sentAt])
+  @@map("ChatMessage")
+}
+
+/// 3.12 Rating — оценка участника (FR-11, FR-26).
+model Rating {
+  id        Int      @id @default(autoincrement()) @map("rating_id")
+  gameId    Int      @map("game_id")
+  raterId   Int      @map("rater_id")
+  ratedId   Int      @map("rated_id")
+  score     Int      @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at")
+
+  game  Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  rater User @relation("RatingRater", fields: [raterId], references: [id], onDelete: Restrict)
+  rated User @relation("RatingRated", fields: [ratedId], references: [id], onDelete: Restrict)
+
+  @@unique([gameId, raterId, ratedId])
+  @@index([ratedId])
+  @@map("Rating")
+}
+
+/// 3.13 Complaint — жалоба на пользователя, сообщение или игру (FR-27).
+model Complaint {
+  id              Int             @id @default(autoincrement()) @map("complaint_id")
+  authorId        Int             @map("author_id")
+  targetUserId    Int?            @map("target_user_id")
+  targetMessageId Int?            @map("target_message_id")
+  targetGameId    Int?            @map("target_game_id")
+  reason          String
+  status          ComplaintStatus @default(NEW)
+  resolvedById    Int?            @map("resolved_by")
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  author        User         @relation("ComplaintAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  targetUser    User?        @relation("ComplaintTargetUser", fields: [targetUserId], references: [id], onDelete: Restrict)
+  targetMessage ChatMessage? @relation(fields: [targetMessageId], references: [id], onDelete: Restrict)
+  targetGame    Game?        @relation(fields: [targetGameId], references: [id], onDelete: Restrict)
+  resolvedBy    User?        @relation("ComplaintResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("Complaint")
+}
+
+/// 3.14 Notification — push-уведомление (FR-25).
+model Notification {
+  id     Int      @id @default(autoincrement()) @map("notification_id")
+  userId Int      @map("user_id")
+  gameId Int?     @map("game_id")
+  type   String   @db.VarChar(30)
+  sentAt DateTime @default(now()) @map("sent_at")
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game? @relation(fields: [gameId], references: [id], onDelete: SetNull)
+
+  @@index([userId, sentAt])
+  @@map("Notification")
+}
+
+/// 3.15 AppSetting — настройки системы: комиссия, сроки, пороги (FR-17, FR-23).
+model AppSetting {
+  key         String  @id @map("setting_key") @db.VarChar(50)
+  value       String  @map("setting_value") @db.VarChar(100)
+  description String? @db.VarChar(200)
+
+  @@map("AppSetting")
+}
+
+/// 3.16 DeviceToken — токен устройства для push (неделя 9, FR-25).
+model DeviceToken {
+  id        Int      @id @default(autoincrement()) @map("device_id")
+  userId    Int      @map("user_id")
+  pushToken String   @unique @map("push_token") @db.VarChar(255)
+  platform  String   @db.VarChar(10)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([gameId, userId])
   @@index([userId])
+  @@map("DeviceToken")
+}
+// Durable record of a payment request BEFORE the gateway is called.
+// UNKNOWN/PENDING commands require reconciliation, never a new key by default.
+enum PaymentCommandStatus {
+  PENDING
+  SUCCESS
+  ERROR
+  UNKNOWN
+
+  @@map("payment_command_status")
+}
+
+model PaymentCommand {
+  idempotencyKey String               @id @map("idempotency_key") @db.VarChar(100)
+  bookingId      Int?                 @map("booking_id")
+  payoutId       Int?                 @map("payout_id")
+  type           PaymentOperationType
+  amount         Decimal              @db.Decimal(10, 2)
+  status         PaymentCommandStatus @default(PENDING)
+  gatewayResponse String?             @map("gateway_response")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  payout  Payout?  @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@index([payoutId])
+  @@index([status, createdAt])
+  @@map("PaymentCommand")
 }
