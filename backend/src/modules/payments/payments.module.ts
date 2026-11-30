@@ -6,6 +6,7 @@ import { PAYMENT_GATEWAY } from './payment-gateway.js';
 import { selectGatewayProvider } from './payment-gateway.config.js';
 import { PaymentRecoveryService } from './payment-recovery.service.js';
 import { PaymentRecoveryPreviewService } from './payment-recovery-preview.service.js';
+import { PaymentRecoveryExecutorService } from './payment-recovery-executor.service.js';
 
 @Global()
 @Module({
@@ -13,6 +14,7 @@ import { PaymentRecoveryPreviewService } from './payment-recovery-preview.servic
     PaymentsService,
     PaymentRecoveryService,
     PaymentRecoveryPreviewService,
+    PaymentRecoveryExecutorService,
     TestPaymentGateway,
     {
       provide: PAYMENT_GATEWAY,
@@ -26,7 +28,7 @@ import { PaymentRecoveryPreviewService } from './payment-recovery-preview.servic
       inject: [TestPaymentGateway],
     },
   ],
-  exports: [PaymentsService, PaymentRecoveryService, PaymentRecoveryPreviewService, TestPaymentGateway, PAYMENT_GATEWAY],
+  exports: [PaymentsService, PaymentRecoveryService, PaymentRecoveryPreviewService, PaymentRecoveryExecutorService, TestPaymentGateway, PAYMENT_GATEWAY],
 })
 export class PaymentsCoreModule {}
 
