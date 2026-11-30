@@ -5,12 +5,14 @@ import { TestPaymentGateway } from './test-gateway.js';
 import { PAYMENT_GATEWAY } from './payment-gateway.js';
 import { selectGatewayProvider } from './payment-gateway.config.js';
 import { PaymentRecoveryService } from './payment-recovery.service.js';
+import { PaymentRecoveryPreviewService } from './payment-recovery-preview.service.js';
 
 @Global()
 @Module({
   providers: [
     PaymentsService,
     PaymentRecoveryService,
+    PaymentRecoveryPreviewService,
     TestPaymentGateway,
     {
       provide: PAYMENT_GATEWAY,
@@ -24,7 +26,7 @@ import { PaymentRecoveryService } from './payment-recovery.service.js';
       inject: [TestPaymentGateway],
     },
   ],
-  exports: [PaymentsService, PaymentRecoveryService, TestPaymentGateway, PAYMENT_GATEWAY],
+  exports: [PaymentsService, PaymentRecoveryService, PaymentRecoveryPreviewService, TestPaymentGateway, PAYMENT_GATEWAY],
 })
 export class PaymentsCoreModule {}
 
