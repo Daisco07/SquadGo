@@ -112,6 +112,9 @@ model User {
   consentAt    DateTime? @map("consent_at")
   createdAt    DateTime  @default(now()) @map("created_at")
 
+  friendshipsLow Friendship[] @relation("FriendshipLow")
+  friendshipsHigh Friendship[] @relation("FriendshipHigh")
+  friendshipsRequested Friendship[] @relation("FriendshipRequester")
   cards           PaymentCard[]
   venues          Venue[]
   organizedGames  Game[]         @relation("GameOrganizer")
@@ -128,6 +131,32 @@ model User {
   devices         DeviceToken[]
 
   @@map("User")
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+
+  @@map("friendship_status")
+}
+
+model Friendship {
+  id          Int              @id @default(autoincrement()) @map("friendship_id")
+  lowId       Int              @map("low_user_id")
+  highId      Int              @map("high_user_id")
+  requesterId Int              @map("requester_id")
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  low       User @relation("FriendshipLow", fields: [lowId], references: [id], onDelete: Cascade)
+  high      User @relation("FriendshipHigh", fields: [highId], references: [id], onDelete: Cascade)
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@unique([lowId, highId])
+  @@index([highId, status])
+  @@index([requesterId, status])
+  @@map("Friendship")
 }
 
 /// 3.2 PaymentCard — привязанная карта. Только токен шлюза, без PAN и CVV (NFR-02).

@@ -33,6 +33,7 @@ export function ProfileView() {
           <Text style={styles.stats}>★ {user.rating ?? '—'} · {t.profile.games(user.gamesPlayed)} · {t.profile.noShows(user.noShowCount)}</Text>
         ) : null}
       </Card>
+      {user.role === 'PLAYER' ? <Button title={t.friends.title} variant="soft" onPress={() => go('/friends')} /> : null}
       {user.role === 'PLAYER' ? <Button title={t.profile.cards} variant="soft" onPress={() => go('/cards')} /> : null}
       {user.role === 'LANDLORD' ? (
         <>

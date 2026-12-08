@@ -1,5 +1,6 @@
 import { api, qs } from './client';
 import type {
+  FriendLists, FriendState,
   City,
   District,
   AdminOperation, AdminStats, AdminUser, AppNotification, AvailableSlot, Card, ChatMessage, Complaint, Dict, Game, Lang, Me,
@@ -40,6 +41,29 @@ export const Api = {
   publicUser: (id: number) => api<{ id: number; name: string; photoUrl: string | null; rating: number | null; noShowCount: number; gamesPlayed: number; role: Role }>(`/users/${id}`),
   registerDevice: (pushToken: string, platform: 'ios' | 'android') => api('/users/me/devices', { method: 'POST', body: { pushToken, platform } }),
   dictionaries: () => api<{ cities: City[]; districts: District[]; sports: Dict[] }>('/dictionaries', { auth: false }),
+
+  // Друзья
+  friends: () => api<FriendLists>('/friends'),
+  friendStatus: (id: number) =>
+    api<{ status: FriendState }>(`/friends/${id}`),
+  friendRequest: (id: number) =>
+    api<{ status: FriendState }>(`/friends/${id}/request`, {
+      method: 'POST',
+    }),
+  friendAccept: (id: number) =>
+    api<{ status: FriendState }>(`/friends/${id}/accept`, {
+      method: 'POST',
+    }),
+  friendRemove: (id: number) =>
+    api<{ removed: boolean }>(`/friends/${id}`, {
+      method: 'DELETE',
+    }),
+
+  friendInvite: (gameId: number, userId: number) =>
+    api<{ status: 'SENT' | 'ALREADY_INVITED' }>(
+      `/friends/invite/${gameId}/${userId}`,
+      { method: 'POST' },
+    ),
 
   // Карты (S-02): номер и CVV уходят в форму шлюза, приложение получает токен
   cards: () => api<Card[]>('/users/me/cards'),

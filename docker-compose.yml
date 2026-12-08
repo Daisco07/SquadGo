@@ -100,6 +100,7 @@ services:
     restart: unless-stopped
     environment:
       <<: *backend-env
+      NODE_ENV: development
       CHAT_PORT: 3001
     command: ["node", "dist/main-chat.js"]
     depends_on:
@@ -111,7 +112,9 @@ services:
     image: squadgo-backend:local
     container_name: squadgo-worker
     restart: unless-stopped
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      NODE_ENV: development
     command: ["node", "dist/main-worker.js"]
     depends_on:
       backend:

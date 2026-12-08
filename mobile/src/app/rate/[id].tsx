@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { FriendAction } from '@/features/friends/FriendAction';
 import { Api } from '@/shared/api/endpoints';
 import { Banner, Card, CardText, CardTitle, EmptyState, ErrorText, Page, Stars } from '@/shared/components';
 import { useI18n } from '@/shared/i18n';
@@ -36,6 +37,7 @@ export default function RateScreen() {
           <CardText>{t.rate.together}</CardText>
           <Stars value={p.myScore ?? 0} onChange={p.myScore || closed ? undefined : (s) => void rate(p.id, s)} />
           <Text style={styles.caption}>{p.myScore ? `${t.rate.labels[p.myScore]} · ${t.rate.your(p.myScore)}` : t.rate.none}</Text>
+          {data.gameStatus === 'COMPLETED' ? <FriendAction userId={p.id} /> : null}
         </Card>
       ))}
       <ErrorText text={error} />

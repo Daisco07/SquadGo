@@ -15,7 +15,17 @@ export function NotificationsView({ hideBack }: { hideBack?: boolean }) {
       {error ? <Banner tone="danger" text={error} /> : null}
       {data?.length === 0 ? <EmptyState title={t.notifications.empty} description={t.notifications.subtitle} /> : null}
       {data?.map((n, i) => (
-        <Pressable key={n.id} disabled={!n.game} onPress={() => n.game && router.push(`/game/${n.game.id}` as Href)}>
+        <Pressable key={n.id} disabled={!n.game && !n.type.startsWith('friend_')}
+          onPress={() => {
+            if (
+              n.type === 'friend_request_received' ||
+              n.type === 'friend_request_accepted'
+            ) {
+              router.push('/friends' as Href);
+            } else if (n.game) {
+              router.push(`/game/${n.game.id}` as Href);
+            }
+          }}>
           <Card tone={i === 0 ? 'info' : 'default'}>
             <StatusLabel text={formatDateTime(n.sentAt, lang)} />
             <CardTitle>{n.title}</CardTitle>

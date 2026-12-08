@@ -65,6 +65,25 @@ export type Game = {
 
 export type Participant = PublicUser & { isOrganizer: boolean; bookingStatus?: BookingStatus; attended?: boolean | null };
 
+export type FriendState =
+  | 'NONE'
+  | 'PENDING_IN'
+  | 'PENDING_OUT'
+  | 'ACCEPTED';
+
+export type FriendEntry = {
+  relationId: number;
+  status: Exclude<FriendState, 'NONE'>;
+  createdAt: string;
+  user: PublicUser;
+};
+
+export type FriendLists = {
+  friends: FriendEntry[];
+  incoming: FriendEntry[];
+  outgoing: FriendEntry[];
+};
+
 export type Card = { id: number; last4: string; primary: boolean };
 
 export type Operation = { type: 'HOLD' | 'CAPTURE' | 'VOID' | 'REFUND' | 'PAYOUT'; status: 'SUCCESS' | 'ERROR'; amount: number; createdAt: string };
