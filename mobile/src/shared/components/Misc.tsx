@@ -1,5 +1,6 @@
+import { avatarImageUri } from '@/shared/api/avatar';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { PublicUser } from '@/shared/api/types';
 import { Colors, Radius, Spacing, Typography } from '@/theme';
 
@@ -47,12 +48,50 @@ export function CodeInput({ value, onChange, error }: { value: string; onChange:
   );
 }
 
-/** Аватар: фото или инициалы (фото профилей — в хранилище файлов). */
-export function Avatar({ user, size = 44 }: { user: Pick<PublicUser, 'name' | 'photoUrl'>; size?: number }) {
-  const initials = user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+/** Аватар пользователя: фотография либо инициалы. */
+export function Avatar({
+  user,
+  size = 44,
+}: {
+  user: Pick<PublicUser, 'name' | 'photoUrl'>;
+  size?: number;
+}) {
+  const initials = user.name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  const uri = avatarImageUri(user.photoUrl);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const showImage = Boolean(uri && uri !== failedUri);
+
   return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Text style={[styles.avatarText, { fontSize: size * 0.36 }]}>{initials}</Text>
+    <View
+      style={[
+        styles.avatar,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          overflow: 'hidden',
+        },
+      ]}
+    >
+      {showImage && uri ? (
+        <Image
+          source={{ uri }}
+          resizeMode="cover"
+          accessibilityLabel={user.name}
+          onError={() => setFailedUri(uri)}
+          style={{ width: size, height: size, borderRadius: size / 2 }}
+        />
+      ) : (
+        <Text style={[styles.avatarText, { fontSize: size * 0.36 }]}>
+          {initials}
+        </Text>
+      )}
     </View>
   );
 }

@@ -1,3 +1,19 @@
+# Р Р€РЎвЂЎР ВµР В±Р Р…РЎвЂ№Р в„– Р В·Р В°Р С—РЎС“РЎРѓР С” SquadGo (Р Р…Р ВµР Т‘Р ВµР В»РЎРЏ 9): Р Р†РЎРѓРЎвЂ Р Р…Р В° Р С•Р Т‘Р Р…Р С•Р С РЎРѓР ВµРЎР‚Р Р†Р ВµРЎР‚Р Вµ РЎвЂЎР ВµРЎР‚Р ВµР В· Docker Compose, Р С—Р В»Р В°РЎвЂљРЎвЂР В¶Р Р…РЎвЂ№Р в„– РЎв‚¬Р В»РЎР‹Р В· Р С‘ SMS РІР‚вЂќ Р Р† РЎвЂљР ВµРЎРѓРЎвЂљР С•Р Р†Р С•Р С РЎР‚Р ВµР В¶Р С‘Р СР Вµ.
+# Р Р€Р В·Р В»РЎвЂ№: Nginx РІвЂ вЂ™ API-РЎРѓР ВµРЎР‚Р Р†Р ВµРЎР‚ / РЎРѓР ВµРЎР‚Р Р†Р С‘РЎРѓ РЎвЂЎР В°РЎвЂљР В° / Р Р†Р С•РЎР‚Р С”Р ВµРЎР‚ РІвЂ вЂ™ PostgreSQL Р С‘ Redis.
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql://${POSTGRES_USER:-squadgo}:${POSTGRES_PASSWORD:-squadgo_dev_password}@postgres:5432/${POSTGRES_DB:-squadgo}?schema=public
+  REDIS_URL: redis://redis:6379
+  JWT_SECRET: ${JWT_SECRET:-squadgo-dev-jwt-secret-change-me}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:8082,http://localhost:8090,http://localhost:19006}
+  # Р Р€РЎвЂЎР ВµР В±Р Р…РЎвЂ№Р в„– РЎР‚Р ВµР В¶Р С‘Р С: SMS-Р С”Р С•Р Т‘ Р Р†Р С•Р В·Р Р†РЎР‚Р В°РЎвЂ°Р В°Р ВµРЎвЂљРЎРѓРЎРЏ Р Р† Р С•РЎвЂљР Р†Р ВµРЎвЂљР Вµ API Р С‘ Р С—Р С‘РЎв‚¬Р ВµРЎвЂљРЎРѓРЎРЏ Р Р† Р В»Р С•Р С– (РЎР‚Р ВµР В°Р В»РЎРЉР Р…Р С•Р С–Р С• SMS-Р С—РЎР‚Р С•Р Р†Р В°Р в„–Р Т‘Р ВµРЎР‚Р В° Р Р…Р ВµРЎвЂљ).
+  SMS_DEV_ECHO: ${SMS_DEV_ECHO:-false}
+  SMS_OTP_SECRET: ${SMS_OTP_SECRET}
+  SMS_GLOBAL_DAILY_LIMIT: ${SMS_GLOBAL_DAILY_LIMIT:-30}
+  SMS_PROVIDER: ${SMS_PROVIDER:?Set SMS_PROVIDER in .env}
+  MOBIZON_API_KEY: ${MOBIZON_API_KEY:-}
+  MOBIZON_SENDER: ${MOBIZON_SENDER:-}
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -7,10 +23,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-squadgo}
       POSTGRES_USER: ${POSTGRES_USER:-squadgo}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-squadgo_dev_password}
-    ports:
-      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
-      - squadgo_postgres_data:/var/lib/postgresql/data
+      - squadgo_postgres_v2:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-squadgo} -d ${POSTGRES_DB:-squadgo}"]
       interval: 5s
@@ -18,20 +32,35 @@ services:
       retries: 10
       start_period: 5s
 
+  redis:
+    image: redis:7.4-alpine
+    container_name: squadgo-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - squadgo_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend-init:
     image: squadgo-backend-init:local
     build:
       context: ./backend
       dockerfile: Dockerfile
       target: build
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-squadgo}:${POSTGRES_PASSWORD:-squadgo_dev_password}@postgres:5432/${POSTGRES_DB:-squadgo}?schema=public
+    environment: *backend-env
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     command: ["sh", "-c", "npm run db:deploy && npm run db:seed"]
     restart: "no"
 
+  # API-РЎРѓР ВµРЎР‚Р Р†Р ВµРЎР‚: REST, Р В±Р С‘Р В·Р Р…Р ВµРЎРѓ-Р В»Р С•Р С–Р С‘Р С”Р В°.
   backend:
     image: squadgo-backend:local
     build:
@@ -41,12 +70,14 @@ services:
     container_name: squadgo-backend
     restart: unless-stopped
     environment:
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
+      GMAIL_SMTP_USER: ${GMAIL_SMTP_USER:-}
+      GMAIL_SMTP_PASSWORD_FILE: /run/secrets/gmail_smtp_password
+      NODE_ENV: development
+      MOBIZON_API_KEY: ${MOBIZON_API_KEY}
+      SMS_PROVIDER: ${SMS_PROVIDER:-mobizon}
+      <<: *backend-env
       PORT: 3000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-squadgo}:${POSTGRES_PASSWORD:-squadgo_dev_password}@postgres:5432/${POSTGRES_DB:-squadgo}?schema=public
-      JWT_SECRET: ${JWT_SECRET:-squadgo-dev-jwt-secret-change-me}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:19006}
-    ports:
-      - "${BACKEND_PORT:-3000}:3000"
     depends_on:
       backend-init:
         condition: service_completed_successfully
@@ -57,5 +88,55 @@ services:
       retries: 5
       start_period: 10s
 
+  # Р РЋР ВµРЎР‚Р Р†Р С‘РЎРѓ РЎвЂЎР В°РЎвЂљР В°: WebSocket (Socket.IO), Р С•РЎвЂљР Т‘Р ВµР В»РЎРЉР Р…РЎвЂ№Р в„– Р С—РЎР‚Р С•РЎвЂ Р ВµРЎРѓРЎРѓ (NFR-03).
+    secrets:
+      - gmail_smtp_password
+    volumes:
+      - squadgo_avatars:/app/uploads/avatars
+
+  chat:
+    image: squadgo-backend:local
+    container_name: squadgo-chat
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      CHAT_PORT: 3001
+    command: ["node", "dist/main-chat.js"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Р вЂ™Р С•РЎР‚Р С”Р ВµРЎР‚: РЎвЂљР В°Р в„–Р СР ВµРЎР‚ Р В·Р В° 3 РЎвЂЎР В°РЎРѓР В°, Capture, Р В·Р В°Р Р†Р ВµРЎР‚РЎв‚¬Р ВµР Р…Р С‘Р Вµ Р С‘Р С–РЎР‚, Р Р†РЎвЂ№Р С—Р В»Р В°РЎвЂљРЎвЂ№ (BullMQ).
+  worker:
+    image: squadgo-backend:local
+    container_name: squadgo-worker
+    restart: unless-stopped
+    environment: *backend-env
+    command: ["node", "dist/main-worker.js"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Р вЂР В°Р В»Р В°Р Р…РЎРѓР С‘РЎР‚Р С•Р Р†РЎвЂ°Р С‘Р С” Nginx: Р ВµР Т‘Р С‘Р Р…Р В°РЎРЏ РЎвЂљР С•РЎвЂЎР С”Р В° Р Р†РЎвЂ¦Р С•Р Т‘Р В° Р Т‘Р В»РЎРЏ Р С—РЎР‚Р С‘Р В»Р С•Р В¶Р ВµР Р…Р С‘РЎРЏ (REST /api Р С‘ WebSocket /chat).
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: squadgo-nginx
+    restart: unless-stopped
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "${BACKEND_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+      chat:
+        condition: service_started
+
 volumes:
-  squadgo_postgres_data:
+  squadgo_avatars:
+  squadgo_postgres_v2:
+  squadgo_redis:
+
+secrets:
+  gmail_smtp_password:
+    file: ${GMAIL_SMTP_SECRET_FILE}

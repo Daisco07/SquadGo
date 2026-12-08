@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { isProfileComplete } from '../../common/profile-completion.js';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcrypt';
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
@@ -278,6 +279,22 @@ export class AuthService {
     return this.session(user);
   }
 
+  /** Email OTP: existing users receive the same JWT/Redis refresh session as SMS users. */
+  async sessionForVerifiedEmail(user: User) {
+    return this.session(user);
+  }
+
+  /** Email OTP: register only after code verification and the full onboarding form. */
+  async registerVerifiedEmail(email: string, dto: RegistrationProfileDto) {
+    if (await this.prisma.user.findUnique({ where: { email }, select: { id: true } })) {
+      fail(409, 'EMAIL_TAKEN', 'Этот email уже зарегистрирован');
+    }
+    const user = await this.prisma.user.create({
+      data: { email, ...this.profile(dto) },
+    });
+    return this.session(user);
+  }
+
   /** POST /auth/email/register — регистрация по email и паролю. */
   async registerByEmail(dto: EmailRegisterDto) {
     const email = dto.email.trim().toLowerCase();
@@ -323,7 +340,33 @@ export class AuthService {
   }
 
   private profile(dto: RegistrationProfileDto) {
-    return { name: dto.name.trim(), role: dto.role, language: dto.language, consentAt: new Date() };
+    const sports = dto.sports ?? [];
+    const city = dto.city?.trim() || null;
+    const district = dto.district?.trim() || null;
+    const level = dto.level ?? null;
+
+    const complete = isProfileComplete({
+      role: dto.role,
+      name: dto.name,
+      city,
+      district,
+      sports,
+      level,
+    });
+
+    return {
+      name: dto.name.trim(),
+      surname: dto.surname?.trim() || null,
+      city,
+      district,
+      sports,
+      level,
+      bio: dto.bio?.trim() || null,
+      profileCompletedAt: complete ? new Date() : null,
+      role: dto.role,
+      language: dto.language,
+      consentAt: new Date(),
+    };
   }
 
   private async session(user: User) {

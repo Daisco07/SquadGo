@@ -3,7 +3,7 @@ import { router, type Href } from 'expo-router';
 import { GameCard } from '@/features/games/GameCard';
 import { Api } from '@/shared/api/endpoints';
 import { Banner, Screen } from '@/shared/components';
-import { dayLabel } from '@/shared/format';
+import { dayLabel, districtLabel } from '@/shared/format';
 import { useI18n } from '@/shared/i18n';
 import { filtersStore, useDictionaries } from '@/shared/store';
 import { useLoad } from '@/shared/useLoad';
@@ -16,6 +16,20 @@ export default function FeedScreen() {
   const filters = filtersStore.useValue();
   const { sports, cities, districts } = useDictionaries();
   const { data, error, loading, reload } = useLoad(() => Api.games(filters), [JSON.stringify(filters)]);
+  const {
+    data: venuesData,
+    error: venuesError,
+    loading: venuesLoading,
+    reload: reloadVenues,
+  } = useLoad(
+    () => Api.publicVenues({
+      city: filters.city,
+      districtId: filters.districtId,
+    }),
+    [filters.city, filters.districtId],
+  );
+  const venues = venuesData ?? [];
+
   const games = data ?? [];
   const city = cities.find((c) => c.key === filters.city);
   const district = districts.find((d) => d.id === filters.districtId);
@@ -26,7 +40,7 @@ export default function FeedScreen() {
         data={games}
         keyExtractor={(g) => String(g.id)}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void reload()} />}
+        refreshControl={<RefreshControl refreshing={loading || venuesLoading} onRefresh={() => { void Promise.all([reload(), reloadVenues()]); }} />}
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.brandRow}>
@@ -61,6 +75,38 @@ export default function FeedScreen() {
               </Pressable>
             </View>
             <Button title={t.feed.createGame} variant="soft" onPress={() => router.push('/create-game' as Href)} />
+            <Text style={styles.venuesHeading}>{t.feed.venuesTitle}</Text>
+            {venuesError ? <Banner tone="danger" text={venuesError} /> : null}
+            {venues.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.venuesScroll}
+                contentContainerStyle={styles.venuesRow}
+              >
+                {venues.map((venue) => (
+                  <Pressable
+                    key={venue.id}
+                    style={styles.venueCard}
+                    onPress={() => router.push(`/public-venue/${venue.id}` as Href)}
+                  >
+                    <Text style={styles.venueName} numberOfLines={2}>
+                      {venue.name}
+                    </Text>
+                    <Text style={styles.venueAddress} numberOfLines={2}>
+                      {venue.address}
+                    </Text>
+                    <Text style={styles.venueAddress} numberOfLines={2}>
+                      {districtLabel(venue.district, name)}
+                    </Text>
+                    <Text style={styles.venueLink}>{t.feed.venueOpen}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : !venuesLoading && !venuesError ? (
+              <Text style={styles.venueEmpty}>{t.feed.venuesEmpty}</Text>
+            ) : null}
+
             {error ? <Banner tone="danger" text={error} /> : null}
             <Text style={styles.count}>{t.feed.matches(games.length)}</Text>
           </View>
@@ -98,4 +144,21 @@ const styles = StyleSheet.create({
   count: { ...Typography.bodyMedium, color: Colors.text, fontWeight: '600' },
   item: { paddingHorizontal: 20, marginBottom: Spacing.lg },
   empty: { ...Typography.body, color: Colors.textSecondary, padding: 20, textAlign: 'center' },
+  venuesHeading: { ...Typography.bodyMedium, fontWeight: '700', color: Colors.text },
+  venuesScroll: { marginHorizontal: -20 },
+  venuesRow: { gap: 12, paddingHorizontal: 20, paddingBottom: 6 },
+  venueCard: {
+    width: 236,
+    minHeight: 152,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
+    backgroundColor: Colors.surface,
+    padding: Spacing.lg,
+    gap: 8,
+  },
+  venueName: { ...Typography.bodyMedium, fontWeight: '700', color: Colors.text },
+  venueAddress: { ...Typography.label, color: Colors.textSecondary },
+  venueLink: { ...Typography.label, color: Colors.primaryText, fontWeight: '700', marginTop: 4 },
+  venueEmpty: { ...Typography.body, color: Colors.textSecondary },
 });

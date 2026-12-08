@@ -1,4 +1,4 @@
-import { Equals, IsEmail, IsIn, IsString, Length, Matches, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, Equals, IsArray, IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class SmsRequestDto {
   /** Номер Казахстана в любом формате: +7 701 123-45-67, 87011234567. */
@@ -19,6 +19,25 @@ export class RegistrationProfileDto {
   @MinLength(2)
   @MaxLength(50)
   name: string;
+
+  @IsOptional() @IsString() @MaxLength(80)
+  surname?: string;
+
+  @IsOptional() @IsString() @MaxLength(80)
+  city?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  district?: string;
+
+  @IsOptional() @IsArray() @ArrayMaxSize(10) @ArrayUnique()
+  @IsString({ each: true }) @MaxLength(40, { each: true })
+  sports?: string[];
+
+  @IsOptional() @IsIn(['BEGINNER', 'AMATEUR', 'ADVANCED', 'PRO'])
+  level?: string;
+
+  @IsOptional() @IsString() @MaxLength(300)
+  bio?: string;
 
   @IsIn(['PLAYER', 'LANDLORD'], { message: 'Роль: игрок или арендодатель' })
   role: 'PLAYER' | 'LANDLORD';

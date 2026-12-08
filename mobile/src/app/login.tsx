@@ -2,23 +2,21 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Api } from '@/shared/api/endpoints';
+import { ApiError } from '@/shared/api/client';
 import { ErrorText, Screen, Segmented } from '@/shared/components';
 import { useI18n } from '@/shared/i18n';
-import { homeFor, useSession } from '@/shared/session';
 import { registrationStore } from '@/shared/store';
 import { Button, Icon, Input, Logo } from '@/shared/ui';
 import { Colors, Spacing, Typography } from '@/theme';
 
 type Method = 'sms' | 'email';
 
-/** Вход (Figma, кадр 1). Два способа: номер телефона + SMS-код (FR-01) или email + пароль. */
+/** Вход (Figma, кадр 1). Два способа: номер телефона + SMS-код (FR-01) или email + одноразовый код. */
 export default function LoginScreen() {
   const { t, errorText } = useI18n();
-  const { signIn } = useSession();
-  const [method, setMethod] = useState<Method>('sms');
+    const [method, setMethod] = useState<Method>('sms');
   const [phone, setPhone] = useState('+7 ');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,12 +30,18 @@ export default function LoginScreen() {
         registrationStore.set({ method: 'sms', phone });
         router.push({ pathname: '/code', params: { phone, resend: String(res.resendInSec), dev: res.devCode ?? '' } } as unknown as Href);
       } else {
-        const session = await Api.emailLogin(email.trim(), password);
-        await signIn(session);
-        router.replace(homeFor(session.user) as Href);
+        const normalized = email.trim().toLowerCase();
+        const res = await Api.emailCodeRequest(normalized, 'login');
+        registrationStore.reset();
+        registrationStore.set({ method: 'email', email: normalized });
+        router.push({ pathname: '/code', params: { method: 'email', flow: 'login', email: normalized, resend: String(res.resendAfterSeconds) } } as Href);
       }
     } catch (e) {
-      setError(errorText(e));
+      if (e instanceof ApiError && e.code === 'EMAIL_NOT_REGISTERED') {
+        setError(t.auth.emailNotRegistered);
+      } else {
+        setError(errorText(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -58,15 +62,15 @@ export default function LoginScreen() {
             <Input label={t.auth.phone} value={phone} onChangeText={setPhone} placeholder={t.auth.phonePlaceholder} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" />
           ) : (
             <>
-              <Input label={t.auth.email} value={email} onChangeText={setEmail} placeholder={t.auth.emailPlaceholder} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
-              <Input label={t.auth.password} value={password} onChangeText={setPassword} placeholder={t.auth.passwordPlaceholder} autoComplete="password" secureTextEntry />
+              <Input label={t.auth.email} value={email} onChangeText={(value) => { setEmail(value); setError(null); }} placeholder={t.auth.emailPlaceholder} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
+
             </>
           )}
           <ErrorText text={error} />
           <Button
-            title={busy ? t.auth.signingIn : method === 'sms' ? t.auth.getCode : t.auth.signIn}
+            title={busy ? t.auth.signingIn : t.auth.getCode}
             icon="arrow-right"
-            disabled={busy || (method === 'sms' ? phone.replace(/\D/g, '').length < 11 : !email || !password)}
+            disabled={busy || (method === 'sms' ? phone.replace(/\D/g, '').length < 11 : !/^\S+@\S+\.\S+$/.test(email.trim()))}
             onPress={() => void submit()}
           />
           {method === 'email' ? (

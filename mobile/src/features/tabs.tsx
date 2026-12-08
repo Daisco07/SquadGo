@@ -12,6 +12,9 @@ export function RoleTabs({ role, tabs }: { role: Role; tabs: Array<{ name: strin
   const insets = useSafeAreaInsets();
   if (!ready) return <View style={styles.loading}><ActivityIndicator color={Colors.primary} /></View>;
   if (!user || user.role !== role) return <Redirect href={homeFor(user) as Href} />;
+  if (user.role !== 'ADMIN' && !user.profileCompletedAt) {
+    return <Redirect href={'/complete-profile' as Href} />;
+  }
 
   return (
     <Tabs

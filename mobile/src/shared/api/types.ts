@@ -17,6 +17,13 @@ export type Me = {
   id: number;
   name: string;
   photoUrl: string | null;
+  surname: string | null;
+  city: string | null;
+  district: string | null;
+  sports: string[];
+  level: string | null;
+  bio: string | null;
+  profileCompletedAt: string | null;
   role: Role;
   language: Lang;
   phone: string | null;

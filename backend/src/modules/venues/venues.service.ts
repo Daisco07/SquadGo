@@ -89,6 +89,28 @@ export class VenuesService {
     );
   }
 
+  /**
+   * Public venue catalog.
+   * Creation makes a venue visible; available hours are managed separately.
+   * Archived venues are never listed.
+   */
+  async listPublic(query: SlotsQuery) {
+    const venues = await this.prisma.venue.findMany({
+      where: {
+        deletedAt: null,
+        districtId: query.districtId,
+        district:
+          !query.districtId && query.city
+            ? { cityRu: query.city }
+            : undefined,
+      },
+      include: { district: true },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    return venues.map((venue) => this.presentVenue(venue));
+  }
   async get(id: number) {
     const venue = await this.prisma.venue.findUnique({ where: { id }, include: { district: true } });
     if (!venue || venue.deletedAt) fail(404, 'VENUE_NOT_FOUND', 'Площадка не найдена');

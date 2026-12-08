@@ -93,6 +93,13 @@ model User {
   /// Хеш пароля (bcrypt); есть только у пользователей с входом по email.
   passwordHash String?   @map("password_hash") @db.VarChar(255)
   name         String    @db.VarChar(50)
+  surname      String?   @db.VarChar(80)
+  city         String?   @db.VarChar(80)
+  district     String?   @db.VarChar(100)
+  sports       String[]  @default([])
+  level        String?   @db.VarChar(40)
+  bio          String?   @db.VarChar(300)
+  profileCompletedAt DateTime? @map("profile_completed_at")
   photoUrl     String?   @map("photo_url") @db.VarChar(255)
   role         UserRole  @default(PLAYER)
   /// Язык интерфейса: ru или kk (NFR-06).
@@ -419,4 +426,16 @@ model PaymentCommand {
   @@index([payoutId])
   @@index([status, createdAt])
   @@map("PaymentCommand")
+}
+
+model EmailAuthChallenge {
+  email             String   @id @db.VarChar(160)
+  codeHash          String   @db.VarChar(64)
+  expiresAt         DateTime @db.Timestamptz(3)
+  resendAvailableAt DateTime @db.Timestamptz(3)
+  windowStartedAt   DateTime @db.Timestamptz(3)
+  sentCount         Int      @default(0)
+  attempts          Int      @default(0)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
 }

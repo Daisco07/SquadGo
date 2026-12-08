@@ -6,7 +6,18 @@ import type {
   MyVenue, Operation, Participant, Payouts, RatingCandidates, Role, Session, Setting, Venue, VenueSlot,
 } from './types';
 
-type Profile = { name: string; role: Exclude<Role, 'ADMIN'>; language: Lang; consent: true };
+type Profile = {
+  name: string;
+  surname?: string;
+  city?: string;
+  district?: string;
+  sports?: string[];
+  level?: 'BEGINNER' | 'AMATEUR' | 'ADVANCED' | 'PRO';
+  bio?: string;
+  role: Exclude<Role, 'ADMIN'>;
+  language: Lang;
+  consent: true;
+};
 
 /** Методы API (неделя 9, слайд «Основные методы API»). */
 export const Api = {
@@ -15,13 +26,16 @@ export const Api = {
   smsVerify: (phone: string, code: string) =>
     api<({ status: 'signed_in' } & Session) | { status: 'registration_required'; registrationToken: string }>('/auth/sms/verify', { method: 'POST', body: { phone, code }, auth: false }),
   smsRegister: (registrationToken: string, profile: Profile) => api<Session>('/auth/sms/register', { method: 'POST', body: { registrationToken, ...profile }, auth: false }),
+  emailCodeRequest: (email: string, flow?: 'login' | 'register') => api<{ message: string; expiresInSeconds: number; resendAfterSeconds: number }>('/auth/email/request', { method: 'POST', body: { email, flow }, auth: false }),
+  emailCodeVerify: (email: string, code: string) => api<({ registrationRequired: false } & Session) | { registrationRequired: true; registrationToken: string }>('/auth/email/verify', { method: 'POST', body: { email, code }, auth: false }),
+  emailCodeComplete: (registrationToken: string, profile: Profile) => api<Session>('/auth/email/complete-registration', { method: 'POST', body: { registrationToken, ...profile }, auth: false }),
   emailRegister: (email: string, password: string, profile: Profile) => api<Session>('/auth/email/register', { method: 'POST', body: { email, password, ...profile }, auth: false }),
   emailLogin: (email: string, password: string) => api<Session>('/auth/email/login', { method: 'POST', body: { email, password }, auth: false }),
   logout: (refreshToken: string) => api<{ success: true }>('/auth/logout', { method: 'POST', body: { refreshToken }, auth: false }),
 
   // Профиль
   me: () => api<Me>('/users/me'),
-  updateMe: (body: Partial<{ name: string; language: Lang }>) => api<Me>('/users/me', { method: 'PATCH', body }),
+  updateMe: (body: Partial<{ name: string; surname: string; city: string; district: string; sports: string[]; level: 'BEGINNER' | 'AMATEUR' | 'ADVANCED' | 'PRO'; bio: string; language: Lang }>) => api<Me>('/users/me', { method: 'PATCH', body }),
   changeRole: (role: Exclude<Role, 'ADMIN'>) => api<Me>('/users/me/role', { method: 'PUT', body: { role } }),
   publicUser: (id: number) => api<{ id: number; name: string; photoUrl: string | null; rating: number | null; noShowCount: number; gamesPlayed: number; role: Role }>(`/users/${id}`),
   registerDevice: (pushToken: string, platform: 'ios' | 'android') => api('/users/me/devices', { method: 'POST', body: { pushToken, platform } }),
@@ -57,6 +71,9 @@ export const Api = {
   notifications: () => api<AppNotification[]>('/notifications'),
   complain: (body: { targetUserId?: number; targetMessageId?: number; targetGameId?: number; reason: string }) => api<{ id: number }>('/complaints', { method: 'POST', body }),
 
+  // Public venue catalog, independent from existing matches.
+  publicVenues: (filters: { city?: string; districtId?: number } = {}) =>
+    api<Venue[]>(`/venues${qs(filters)}`, { auth: false }),
   // Арендодатель
   myVenues: () => api<MyVenue[]>('/venues/mine'),
   venue: (id: number) => api<Venue>(`/venues/${id}`),

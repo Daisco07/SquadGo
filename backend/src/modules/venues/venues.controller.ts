@@ -27,6 +27,11 @@ export class VenuesController {
     return this.venues.create(user, dto);
   }
 
+  /** Available to all players, without landlord-only permissions. */
+  @Get('venues')
+  listPublic(@Query() query: SlotsQuery) {
+    return this.venues.listPublic(query);
+  }
   @Get('venues/mine')
   @UseGuards(JwtAuthGuard)
   @Roles('LANDLORD')

@@ -1,11 +1,13 @@
+import { AvatarEditor } from '@/features/AvatarEditor';
 import { useState } from 'react';
+import { router, type Href } from 'expo-router';
 import { Alert, Platform } from 'react-native';
 import { Api } from '@/shared/api/endpoints';
 import type { Lang } from '@/shared/api/types';
 import { Banner, Card, CardText, ErrorText, Page, SectionLabel, Segmented, SelectField } from '@/shared/components';
 import { formatPhone } from '@/shared/format';
 import { useI18n } from '@/shared/i18n';
-import { useSession } from '@/shared/session';
+import { homeFor, useSession } from '@/shared/session';
 import { Button, Input } from '@/shared/ui';
 
 /**
@@ -41,7 +43,11 @@ export default function SettingsScreen() {
   const switchRole = async () => {
     if (!user || user.role === 'ADMIN') return;
     try {
-      setUser(await Api.changeRole(user.role === 'PLAYER' ? 'LANDLORD' : 'PLAYER'));
+      const updated = await Api.changeRole(
+        user.role === 'PLAYER' ? 'LANDLORD' : 'PLAYER',
+      );
+      setUser(updated);
+      router.replace(homeFor(updated) as Href);
     } catch (e) {
       setError(errorText(e));
     }
@@ -51,6 +57,7 @@ export default function SettingsScreen() {
 
   return (
     <Page title={t.settings.title} subtitle={t.settings.subtitle}>
+      {user ? <AvatarEditor user={user} /> : null}
       <SectionLabel>{t.settings.language}</SectionLabel>
       <Segmented<Lang> options={[{ value: 'ru', label: 'Русский' }, { value: 'kk', label: 'Қазақша' }]} value={lang} onChange={(l) => void changeLang(l)} />
       <Input label={t.settings.name} value={name} onChangeText={setName} />

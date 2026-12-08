@@ -4,6 +4,7 @@ import { AppController } from './app.controller.js';
 import { CoreModule } from './core.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { EmailAuthModule } from './modules/email-auth/email-auth.module.js';
 import { DictionariesModule } from './modules/dictionaries/dictionaries.module.js';
 import { GamesModule } from './modules/games/games.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
@@ -18,6 +19,7 @@ import { VenuesModule } from './modules/venues/venues.module.js';
     // Базовый лимит; для /auth заданы более строгие значения через @Throttle.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     AuthModule,
+    EmailAuthModule,
     UsersModule,
     DictionariesModule,
     PaymentsModule,

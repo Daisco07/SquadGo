@@ -70,4 +70,9 @@ export function useSession() {
 }
 
 /** Домашний экран по роли. */
-export const homeFor = (u: Me | null) => (!u ? '/login' : u.role === 'LANDLORD' ? '/(landlord)/venues' : u.role === 'ADMIN' ? '/(admin)/complaints' : '/(player)/feed');
+export const homeFor = (u: Me | null) => {
+  if (!u) return '/login';
+  if (u.role === 'ADMIN') return '/(admin)/complaints';
+  if (!u.profileCompletedAt) return '/complete-profile';
+  return u.role === 'LANDLORD' ? '/(landlord)/venues' : '/(player)/feed';
+};
